@@ -42,9 +42,9 @@
 
   "announcementModal": {
     "enabled": true,
-    "id": "SE Christmas Dinner 20261217",
-    "title": "Seniors & Elders Christmas Dinner!",
-    "message": "Join the Chetwynd Public Library for our annual Seniors & Elders Christmas Dinner for community members 60+ years young! Tickets are $10 each and must be purchased in advance at the Chetwynd Public Library.",
+    "id": "Winter Programs",
+    "title": "Children's Winter Programs!",
+    "message": "Register your little ones for our Preschool and After School Children's Winter Programs! Spots are filling up fast!",
     "dismissButtonText": "Got IT!!"
   },
 
