@@ -8,7 +8,7 @@
   "navImageUrl": "",
 
   "scheduledThemes": [
-          {
+    {
       "name": "Fall Book Sale",
       "startDate": "2026-09-23",
       "endDate": "2026-10-02",
@@ -33,6 +33,18 @@
   "logoEventsUrl": "https://raw.githubusercontent.com/JohnPuflett/Chetwynd-Public-Library-App/main/header/EventsCalendar_Logo_with_shadow.png",
   "logoCplWebLink": "https://chetwynd.bc.libraries.coop/",
   "logoEventsLink": "https://www.chetwyndeventscalendar.com/",
+
+  "urls": {
+    "rootUrl": "https://www.chetwyndeventscalendar.com/cplapppage",
+    "opacUrl": "https://bche.bc.catalogue.libraries.coop/eg/opac/home",
+    "cplWebUrl": "https://chetwynd.bc.libraries.coop/",
+    "programGuideUrl": "https://chetwynd.bc.libraries.coop/files/2026/05/Program-Guide_merged.pdf",
+    "logoCplWebLink": "https://chetwynd.bc.libraries.coop/",
+    "logoEventsLink": "https://www.chetwyndeventscalendar.com/",
+    "guidePath": "/program-guide",
+    "storeUrl": "https://chetwynd-public-library.square.site/",
+    "printingUrl": "https://www.chetwyndeventscalendar.com/printing"
+  },
 
   "formDetectionDomains": [
     "forms.office.com",
