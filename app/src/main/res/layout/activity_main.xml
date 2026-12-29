@@ -33,13 +33,13 @@
             android:layout_centerVertical="true"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:paddingEnd="12dp">
+            android:paddingEnd="8dp">
 
             <!-- CPL Website Logo Container -->
             <androidx.cardview.widget.CardView
-                android:layout_width="160dp"
+                android:layout_width="136dp"
                 android:layout_height="80dp"
-                android:layout_marginEnd="12dp"
+                android:layout_marginEnd="6dp"
                 app:cardCornerRadius="0dp"
                 app:cardElevation="0dp"
                 app:cardMaxElevation="0dp"
@@ -59,7 +59,7 @@
 
             <!-- Events Calendar Logo Container -->
             <androidx.cardview.widget.CardView
-                android:layout_width="80dp"
+                android:layout_width="70dp"
                 android:layout_height="80dp"
                 app:cardCornerRadius="0dp"
                 app:cardElevation="0dp"
@@ -84,19 +84,25 @@
         <TextView
             android:id="@+id/header_title"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
             android:layout_alignParentStart="true"
             android:gravity="center_vertical"
             android:layout_toStartOf="@id/header_logo_container"
-            android:layout_centerVertical="true"
             android:text="Chetwynd Public Library"
             android:textColor="@android:color/white"
             android:textSize="22sp"
             android:textStyle="bold"
             android:maxLines="2"
             android:ellipsize="end"
+            android:breakStrategy="balanced"
             android:paddingStart="12dp"
             android:paddingEnd="4dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="12sp"
+            app:autoSizeMaxTextSize="22sp"
+            app:autoSizeStepGranularity="1sp"
             android:shadowColor="#FF000000"
             android:shadowDx="3"
             android:shadowDy="5"

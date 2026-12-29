@@ -5,6 +5,7 @@ import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.PointF
 import android.graphics.pdf.PdfRenderer
@@ -21,9 +22,11 @@ import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.graphics.toColorInt
 import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
@@ -50,11 +53,10 @@ class PdfViewerActivity : AppCompatActivity() {
         // Lock smartphones to portrait; allow tablets (sw600dp+) to auto-rotate
         applyOrientationPolicy()
 
-        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-        window.statusBarColor = android.graphics.Color.parseColor("#121212")
-
-        val windowInsetsController = WindowCompat.getInsetsController(window, window.decorView)
-        windowInsetsController?.isAppearanceLightStatusBars = false
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
+        )
 
         setContentView(R.layout.activity_pdf_viewer)
 
@@ -62,13 +64,17 @@ class PdfViewerActivity : AppCompatActivity() {
         pageIndicator = findViewById(R.id.txt_page_indicator)
         progressBar = findViewById(R.id.pdf_progress)
 
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content)) { _, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            findViewById<View>(android.R.id.content).setPadding(
-                systemBars.left,
-                systemBars.top,
-                systemBars.right,
-                systemBars.bottom
+        val contentView = findViewById<View>(android.R.id.content)
+        contentView.setBackgroundColor("#121212".toColorInt())
+        ViewCompat.setOnApplyWindowInsetsListener(contentView) { view, insets ->
+            val safeInsets = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            view.setPadding(
+                safeInsets.left,
+                safeInsets.top,
+                safeInsets.right,
+                safeInsets.bottom
             )
             WindowInsetsCompat.CONSUMED
         }
@@ -92,7 +98,12 @@ class PdfViewerActivity : AppCompatActivity() {
 
         viewPager.setPageTransformer(DepthPageTransformer())
 
-        loadAndCachePdf("https://chetwynd.bc.libraries.coop/files/2026/05/Program-Guide_merged.pdf")
+        // Read dynamic PDF URL passed from MainActivity (theme.json), with fallback default
+        val pdfUrl = intent.getStringExtra("EXTRA_PDF_URL")
+            ?.takeIf { it.isNotBlank() }
+            ?: "https://chetwynd.bc.libraries.coop/files/2026/05/Program-Guide_merged.pdf"
+
+        loadAndCachePdf(pdfUrl)
     }
 
     private fun applyOrientationPolicy() {

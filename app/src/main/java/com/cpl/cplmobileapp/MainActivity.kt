@@ -12,6 +12,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -40,6 +41,8 @@ import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.bumptech.glide.Glide
 import com.bumptech.glide.request.target.CustomTarget
 import com.bumptech.glide.request.transition.Transition
@@ -71,12 +74,15 @@ class MainActivity : AppCompatActivity() {
     private lateinit var progressBar: ProgressBar
     private lateinit var overlay: View
 
-    // --- URLs and Routing ---
-    private val rootUrl = "https://www.chetwyndeventscalendar.com/cplapppage"
-    private val guidePath = "/program-guide"
-    private val opacUrl = "https://bche.bc.catalogue.libraries.coop/eg/opac/home"
-    private val cplWebUrl = "https://chetwynd.bc.libraries.coop/"
+    // --- URLs and Routing (Remotely updatable via theme.json "urls" block, with offline fallbacks) ---
     private val themeJsonUrl = "https://raw.githubusercontent.com/JohnPuflett/Chetwynd-Public-Library-App/main/theme.json"
+    private var rootUrl = "https://www.chetwyndeventscalendar.com/cplapppage"
+    private var guidePath = "/program-guide"
+    private var opacUrl = "https://bche.bc.catalogue.libraries.coop/eg/opac/home"
+    private var cplWebUrl = "https://chetwynd.bc.libraries.coop/"
+    private var programGuideUrl = "https://chetwynd.bc.libraries.coop/files/2026/05/Program-Guide_merged.pdf"
+    private var storeUrl = "https://chetwynd-public-library.square.site/"
+    private var printingUrl = "https://www.chetwyndeventscalendar.com/printing"
 
     // --- Dynamic Header Configuration from theme.json ---
     private var headerText: String = "Chetwynd Public Library"
@@ -456,6 +462,21 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        // --- Centralized Remote URLs Parser ---
+        val urlsObj = activeJson.optJSONObject("urls")
+        if (urlsObj != null) {
+            urlsObj.optString("rootUrl", "").trim().takeIf { it.isNotEmpty() }?.let { rootUrl = it }
+            urlsObj.optString("opacUrl", "").trim().takeIf { it.isNotEmpty() }?.let { opacUrl = it }
+            urlsObj.optString("cplWebUrl", "").trim().takeIf { it.isNotEmpty() }?.let { cplWebUrl = it }
+            urlsObj.optString("programGuideUrl", "").trim().takeIf { it.isNotEmpty() }?.let { programGuideUrl = it }
+            urlsObj.optString("logoCplWebLink", "").trim().takeIf { it.isNotEmpty() }?.let { logoCplWebLink = it }
+            urlsObj.optString("logoEventsLink", "").trim().takeIf { it.isNotEmpty() }?.let { logoEventsLink = it }
+            urlsObj.optString("guidePath", "").trim().takeIf { it.isNotEmpty() }?.let { guidePath = it }
+            urlsObj.optString("storeUrl", "").trim().takeIf { it.isNotEmpty() }?.let { storeUrl = it }
+            urlsObj.optString("printingUrl", "").trim().takeIf { it.isNotEmpty() }?.let { printingUrl = it }
+            Log.d("THEME_ENGINE", "Loaded centralized URLs block (programGuideUrl: $programGuideUrl)")
+        }
+
         // --- Render UI using activeJson ---
         val splashBgUrl = activeJson.optString("splashBgUrl", "")
         val loadingBgImage = findViewById<ImageView>(R.id.loading_bg_image)
@@ -487,8 +508,13 @@ class MainActivity : AppCompatActivity() {
         headerText = activeJson.optString("headerText", "Chetwynd Public Library")
         logoCplWebUrl = activeJson.optString("logoCplWebUrl", "")
         logoEventsUrl = activeJson.optString("logoEventsUrl", "")
-        logoCplWebLink = activeJson.optString("logoCplWebLink", "https://chetwynd.bc.libraries.coop/")
-        logoEventsLink = activeJson.optString("logoEventsLink", "https://www.chetwyndeventscalendar.com/")
+        // Fallback to root-level links only if not already provided inside "urls"
+        if (urlsObj == null || urlsObj.optString("logoCplWebLink", "").isBlank()) {
+            logoCplWebLink = activeJson.optString("logoCplWebLink", logoCplWebLink)
+        }
+        if (urlsObj == null || urlsObj.optString("logoEventsLink", "").isBlank()) {
+            logoEventsLink = activeJson.optString("logoEventsLink", logoEventsLink)
+        }
 
         val headerTextView = findViewById<TextView>(R.id.header_title)
         headerTextView?.text = headerText
@@ -546,11 +572,17 @@ class MainActivity : AppCompatActivity() {
         } else {
             val color = safeParseColor(navHex)
             if (color != null) {
-                val currentBg = navBar.background
-                if (currentBg is GradientDrawable) {
-                    currentBg.setColor(color)
+                val baseBg = (ContextCompat.getDrawable(this@MainActivity, R.drawable.rounded_nav_bg)
+                    ?.mutate() as? GradientDrawable)?.apply {
+                    setColor(color)
+                } ?: GradientDrawable().apply {
+                    setColor(color)
+                }
+                val scrim = ContextCompat.getDrawable(this@MainActivity, R.drawable.nav_scrim)
+                navBar.background = if (scrim != null) {
+                    LayerDrawable(arrayOf(baseBg, scrim))
                 } else {
-                    navBar.setBackgroundColor(color)
+                    baseBg
                 }
             } else {
                 navBar.setBackgroundResource(R.drawable.rounded_nav_bg)
@@ -700,14 +732,10 @@ class MainActivity : AppCompatActivity() {
         if (isProgramGuide) {
             header.visibility = View.GONE
 
-            var statusBarHeight = 0
-            val resourceId = resources.getIdentifier("status_bar_height", "dimen", "android")
-            if (resourceId > 0) {
-                statusBarHeight = resources.getDimensionPixelSize(resourceId)
-            }
-            if (statusBarHeight == 0) {
-                statusBarHeight = (resources.displayMetrics.density * 24).toInt()
-            }
+            val statusBarHeight = ViewCompat.getRootWindowInsets(window.decorView)
+                ?.getInsets(WindowInsetsCompat.Type.statusBars())
+                ?.top
+                ?: 0
             params.topMargin = statusBarHeight
         } else {
             header.visibility = View.VISIBLE
@@ -719,7 +747,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun getDefaultMenuItems(): List<MenuItemData> {
         return listOf(
-            MenuItemData("Online Store", "https://chetwynd-public-library.square.site/"),
+            MenuItemData("Online Store", storeUrl),
             MenuItemData("Program Guide", "pdf_viewer"),
             MenuItemData("Children's Programs", "$rootUrl/cplchildrensprograms"),
             MenuItemData("Family Events", "$rootUrl/cplfamilyevents"),
@@ -727,7 +755,7 @@ class MainActivity : AppCompatActivity() {
             MenuItemData("Pre-Teen Events", "$rootUrl/cplpreteenevents"),
             MenuItemData("Creative Journeys", "$rootUrl/cplcreativejourneys"),
             MenuItemData("STEM Programs", "$rootUrl/cplstemprograms"),
-            MenuItemData("Print Job Upload", "https://www.chetwyndeventscalendar.com/printing")
+            MenuItemData("Print Job Upload", printingUrl)
         )
     }
 
@@ -785,9 +813,12 @@ class MainActivity : AppCompatActivity() {
                     popupWindow.dismiss()
                     when {
                         menuItem.url == "pdf_viewer" -> {
-                            startActivity(Intent(this@MainActivity, PdfViewerActivity::class.java))
+                            val intent = Intent(this@MainActivity, PdfViewerActivity::class.java).apply {
+                                putExtra("EXTRA_PDF_URL", programGuideUrl)
+                            }
+                            startActivity(intent)
                         }
-                        menuItem.url.contains("/printing") -> {
+                        menuItem.url == printingUrl || menuItem.url.contains("/printing") -> {
                             startActivity(Intent(Intent.ACTION_VIEW, menuItem.url.toUri()))
                         }
                         else -> {
@@ -926,26 +957,17 @@ class MainActivity : AppCompatActivity() {
                 val errorCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) error?.errorCode else null
                 val errorDesc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) error?.description else "N/A"
 
-                // Log all errors to Logcat for real-time diagnostics
                 Log.w(
                     "WEB_DIAGNOSTIC",
                     "Web Error -> MainFrame: $isMainFrame | Code: $errorCode | Desc: $errorDesc | URL: $reqUrl"
                 )
 
-                // Only evaluate errors belonging to primary URL navigation
                 if (isMainFrame) {
-                    // Ignore harmless cancelled navigation (ERROR_CANCELLED = -3)
                     if (errorCode == -3) {
                         Log.i("WEB_DIAGNOSTIC", "Ignored harmless redirect/cancel for: $reqUrl")
                         return
                     }
 
-                    // Strict check for true connectivity or host unreachable failures using explicit integers:
-                    // -2: ERROR_HOST_LOOKUP
-                    // -6: ERROR_CONNECT
-                    // -8: ERROR_TIMEOUT
-                    // -11: ERROR_FAILED_SSL_HANDSHAKE
-                    // -14: ERROR_DISCONNECTED
                     val isFatalConnectivityError = when (errorCode) {
                         -2, -6, -8, -11, -14 -> true
                         else -> false
@@ -1103,7 +1125,7 @@ class MainActivity : AppCompatActivity() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val url = request?.url.toString()
 
-                if (url.contains("/printing")) {
+                if (url == printingUrl || url.contains("/printing")) {
                     startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
                     return true
                 }
@@ -1141,12 +1163,32 @@ class MainActivity : AppCompatActivity() {
                 setPadding(0, 50, 0, 50)
             })
         } else {
+            // Track all barcode views so expanding one automatically hides all others
+            val barcodeViews = mutableListOf<ImageView>()
+
             cards.forEachIndexed { index, card ->
                 val cardView = layoutInflater.inflate(R.layout.item_card_row, null)
 
-                cardView.findViewById<TextView>(R.id.row_card_name).text = card.name
+                val nameText = cardView.findViewById<TextView>(R.id.row_card_name)
+                val barcodeImage = cardView.findViewById<ImageView>(R.id.row_barcode_image)
+
+                nameText.text = card.name
                 cardView.findViewById<TextView>(R.id.row_card_number).text = card.number
-                generateBarcode(card.number)?.let { cardView.findViewById<ImageView>(R.id.row_barcode_image).setImageBitmap(it) }
+
+                // Pre-generate the barcode, but keep it hidden until clicked
+                generateBarcode(card.number)?.let { barcodeImage.setImageBitmap(it) }
+                barcodeImage.visibility = View.GONE
+                barcodeViews.add(barcodeImage)
+
+                // Toggle this card's barcode on click (and hide all others)
+                val toggleBarcode = View.OnClickListener {
+                    val isCurrentlyVisible = barcodeImage.visibility == View.VISIBLE
+                    barcodeViews.forEach { it.visibility = View.GONE }
+                    barcodeImage.visibility = if (isCurrentlyVisible) View.GONE else View.VISIBLE
+                }
+
+                cardView.setOnClickListener(toggleBarcode)
+                nameText.setOnClickListener(toggleBarcode)
 
                 cardView.findViewById<TextView>(R.id.btn_delete_card).setOnClickListener {
                     removeCardAt(index)
@@ -1394,9 +1436,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // ==========================================
-    // SHARED PREFERENCES / DATA STORAGE
-    // ==========================================
+    /*
+    ==========================================
+    SHARED PREFERENCES / DATA STORAGE
+    ==========================================
+    */
 
     private fun getSavedCards(): MutableList<LibraryCard> {
         val prefs = getSharedPreferences("CPL_CARDS", Context.MODE_PRIVATE)

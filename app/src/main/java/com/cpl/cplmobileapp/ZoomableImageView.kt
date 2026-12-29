@@ -6,8 +6,10 @@ import android.graphics.PointF
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
+import android.view.ViewConfiguration
 import androidx.appcompat.widget.AppCompatImageView
 import androidx.viewpager2.widget.ViewPager2
+import kotlin.math.abs
 
 class ZoomableImageView @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
@@ -27,6 +29,8 @@ class ZoomableImageView @JvmOverloads constructor(
     private lateinit var matrixValues: FloatArray
 
     private var scaleDetector: ScaleGestureDetector
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private var isClickCandidate = false
 
     var parentViewPager: ViewPager2? = null
 
@@ -87,11 +91,13 @@ class ZoomableImageView @JvmOverloads constructor(
                 savedMatrix.set(mainMatrix)
                 startPoint.set(event.x, event.y)
                 matrixMode = DRAG
+                isClickCandidate = true
 
                 // Allow parent to intercept initially until we verify structural drag boundaries
                 parentViewPager?.isUserInputEnabled = true
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
+                isClickCandidate = false
                 oldDist = spacing(event)
                 if (oldDist > 10f) {
                     savedMatrix.set(mainMatrix)
@@ -100,7 +106,16 @@ class ZoomableImageView @JvmOverloads constructor(
                     parentViewPager?.isUserInputEnabled = false // Lock out page flips during active pinching
                 }
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+            MotionEvent.ACTION_UP -> {
+                val shouldPerformClick = isClickCandidate
+                isClickCandidate = false
+                matrixMode = NONE
+                parentViewPager?.isUserInputEnabled = true // Always unlock swiping when fingers lift
+                if (shouldPerformClick) {
+                    performClick()
+                }
+            }
+            MotionEvent.ACTION_POINTER_UP -> {
                 matrixMode = NONE
                 parentViewPager?.isUserInputEnabled = true // Always unlock swiping when fingers lift
             }
@@ -109,6 +124,9 @@ class ZoomableImageView @JvmOverloads constructor(
                     mainMatrix.set(savedMatrix)
                     val dx = currentPoint.x - startPoint.x
                     val dy = currentPoint.y - startPoint.y
+                    if (abs(dx) > touchSlop || abs(dy) > touchSlop) {
+                        isClickCandidate = false
+                    }
 
                     // SMART HAND-OFF EVALUATION:
                     // Check if the user is trying to swipe past the physical edges of the document
@@ -124,6 +142,11 @@ class ZoomableImageView @JvmOverloads constructor(
         }
 
         imageMatrix = mainMatrix
+        return true
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
         return true
     }
 

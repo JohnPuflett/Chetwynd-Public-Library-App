@@ -12,8 +12,8 @@ android {
         applicationId = "com.CPL.CPLMobileApp"
         minSdk = 24
         targetSdk = 36
-        versionCode = 19
-        versionName = "2.1.0"
+        versionCode = 20
+        versionName = "2.1.1 TEST"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
